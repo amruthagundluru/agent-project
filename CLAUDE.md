@@ -2,6 +2,14 @@
 
 This is a small learning project. The user is a beginner. Build it one step at a time.
 
+## Current phase: Agents Part 2
+
+- Part 1 built the assistant: `agent.py` with `ask()` (the hand-written loop) and `ask_with_runner()` (the SDK's Tool Runner).
+- Part 2 is about the harness: everything around the model. Its five jobs are keep the conversation, call the model, run the tools, turn errors into results, and decide when to stop.
+- `agent.py` is the hand-built harness. Its jobs are labelled with `# Harness job:` comments.
+- `runner.py` and `agent_sdk.py` will be the same assistant, built on the Tool Runner and on the Claude Agent SDK.
+- `agent.py` must keep working throughout Part 2.
+
 ## Goal
 
 `agent.py` is a personal assistant. It answers a question by calling tools:
@@ -13,7 +21,7 @@ This is a small learning project. The user is a beginner. Build it one step at a
 ## Files
 
 - `toolbox.py` is provided and must **never be edited**. `agent.py` imports it and calls `toolbox.get_weather`, `toolbox.get_my_trips` and `toolbox.add_reminder`.
-- `agent.py` is the only file to create or change.
+- `agent.py` is the hand-built harness. In Part 2, `runner.py` and `agent_sdk.py` are also created.
 - `.env` holds `ANTHROPIC_API_KEY`. Do not read it aloud or print it. Never show the key to the user and never write it into code.
 - `.venv/` is the project's virtual environment. Do not change it.
 - Do not change any other file unless the user asks.
@@ -37,6 +45,14 @@ One file, built step by step:
 6. `main()`: uses `argparse` to read the question from the command line.
 
 Load `.env` with `python-dotenv`. Do not hard-code the key.
+
+## Three harnesses, one assistant
+
+- `agent.py` is the hand-built harness. Its `ask()` runs the loop by hand. It also has `--chat` and `--user` for a saved conversation (one JSON file per user in `conversations/`).
+- `runner.py` is the same assistant on the SDK's Tool Runner.
+- `agent_sdk.py` is the same assistant on the Claude Agent SDK.
+- All three share `toolbox.py`, and they take `SYSTEM`, `MODEL`, `MAX_STEPS` and `TEST_QUESTIONS` from `agent.py`. Change those in `agent.py` only.
+- `runner.py` and `agent_sdk.py` each have `--test`, and `runner.py` and `agent_sdk.py` each take one question on the command line.
 
 ## Rules for the code
 

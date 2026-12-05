@@ -64,6 +64,22 @@ Run the tools directly, without the model:
 python agent.py --try-tools
 ```
 
+## Three harnesses, one assistant
+
+The same assistant is built three ways. Each is a *harness*: the code around the model that keeps the conversation, calls the model, runs the tools, turns errors into results, and decides when to stop.
+
+| Harness | File | Lines I wrote | Harness jobs it did for me |
+|---|---|---|---|
+| Hand-written loop | `agent.py` (`ask`, `run_tool`) | 59 | None. I did all five jobs myself. |
+| Tool Runner | `runner.py` (`ask`, tools) | 47 | Kept the conversation, called the model, ran the tools, and decided when to stop (`max_iterations`). For errors, I raise `ToolError` and the runner turns it into a result. |
+| Claude Agent SDK | `agent_sdk.py` (tools, options, `ask`) | 65 | Kept the conversation, called the model, ran the tools, and decided when to stop (`max_turns`). I still write the error replies and choose which tools may run. |
+
+Lines are counted without blank lines or comment lines. Docstrings and tool descriptions are counted, because they are part of what the model reads.
+
+**What I'd use for a new assistant, and why:**
+
+**One thing that surprised me:**
+
 ## What I saw
 
 1. What's the weather in Piler in India, Andhra Pradesh State?

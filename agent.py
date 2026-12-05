@@ -8,6 +8,7 @@ that asks the model and runs its tools (ask).
 import datetime
 import json
 import argparse
+import pathlib
 
 from anthropic import Anthropic, beta_tool
 from anthropic.lib.tools import ToolError
@@ -135,7 +136,9 @@ def run_tool(name, tool_input):
     return json.dumps(result)
 
 
-def ask(question):
+# The harness: everything around the model. Its five jobs: keep the conversation,
+# call the model, run the tools, turn errors into results, decide when to stop.
+def ask(question, messages=None):
     """Answer a question, using tools as many times as the model needs.
 
     This is the agent loop:
@@ -144,9 +147,15 @@ def ask(question):
       3. If the model wants tools, run them, send the results back, and go round again.
     """
     # The conversation so far. Each entry has a role ("user" or "assistant") and content.
-    messages = [{"role": "user", "content": question}]
+    # Harness job: keep the conversation. Start from the saved messages, or an empty list.
+    if messages is None:
+        messages = []
+    # Harness job: keep the conversation. Add the new question to what was said before.
+    messages.append({"role": "user", "content": question})
 
+    # Harness job: decide when to stop. Ask the model at most MAX_STEPS times.
     for step in range(MAX_STEPS):
+        # Harness job: call the model.
         response = client.messages.create(
             model=MODEL,
             max_tokens=8000,
@@ -155,20 +164,28 @@ def ask(question):
             messages=messages,
         )
 
-        # Keep the model's whole reply in the conversation, so it remembers what it asked for.
-        messages.append({"role": "assistant", "content": response.content})
+        # Show how much of the conversation the model read this time.
+        print(f"  [context: {response.usage.input_tokens} tokens]")
 
-        # stop_reason tells us why the model stopped. "tool_use" means it wants a tool run.
+        # Harness job: keep the conversation. Save the model's reply as plain dicts,
+        # so it remembers what it asked for and can be saved to a JSON file.
+        messages.append({
+            "role": "assistant",
+            "content": [b.model_dump(exclude_none=True) for b in response.content],
+        })
+
+        # Harness job: decide when to stop. stop_reason "tool_use" means it wants a tool run.
         if response.stop_reason != "tool_use":
             # The model is done. Join the text pieces of its reply into one string.
             return "".join(block.text for block in response.content if block.type == "text")
 
         # The model wants tools. Run each one and collect the results.
+        # Harness job: run the tools. Collect one result for each tool the model asked for.
         results = []
         for block in response.content:
             if block.type == "tool_use":
                 print(f"  -> {block.name}({json.dumps(block.input)})")
-                # If the tool fails, send the error back to the model instead of crashing.
+                # Harness job: turn errors into results. If the tool fails, send the error back to the model instead of crashing.
                 try:
                     output = run_tool(block.name, block.input)
                     is_error = False
@@ -185,9 +202,10 @@ def ask(question):
                 })
 
         # Send all the results back in one user message, then go round again.
+        # Harness job: keep the conversation. Send all the results back in one user message.
         messages.append({"role": "user", "content": results})
 
-    # The loop ran MAX_STEPS times and the model still wanted more tools.
+    # Harness job: decide when to stop. The loop ran MAX_STEPS times and the model still wanted more tools.
     return (f"Sorry, I couldn't finish that within {MAX_STEPS} steps. "
             "Could you ask it a different way?")
 
@@ -235,6 +253,9 @@ def add_reminder(text: str, date: str) -> str:
         raise ToolError(str(e))
 
 
+# The Tool Runner does these harness jobs for us: it keeps the conversation, calls the model,
+# runs the tools, turns tool errors into results (through ToolError), and decides when to stop
+# (through max_iterations). We only start it and read what it gives back.
 def ask_with_runner(question):
     """Answer a question with the SDK's Tool Runner.
 
@@ -263,6 +284,44 @@ def ask_with_runner(question):
     return "".join(block.text for block in last_message.content if block.type == "text")
 
 
+# Harness job: keep the conversation. Saved conversations live in this folder, one JSON file per user.
+HISTORY = pathlib.Path("conversations")
+
+
+def load_history(user):
+    """Return the saved messages for this user, or an empty list if there are none."""
+    # Harness job: keep the conversation. Read the file saved for this user.
+    path = HISTORY / f"{user}.json"
+    if not path.exists():
+        return []
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def save_history(user, messages):
+    """Write the messages for this user to a JSON file, creating the folder if needed."""
+    # Harness job: keep the conversation. Save it to disk, so it survives a restart.
+    HISTORY.mkdir(exist_ok=True)
+    path = HISTORY / f"{user}.json"
+    path.write_text(json.dumps(messages, indent=2), encoding="utf-8")
+
+
+def chat(user):
+    """Chat in a loop. The conversation is saved after every answer."""
+    # Harness job: keep the conversation. Start from what was said before.
+    messages = load_history(user)
+    print(f"Chatting as {user}, {len(messages)} messages so far. Type quit to stop.")
+
+    while True:
+        question = input("You: ").strip()
+        # Stop on "quit" or an empty line.
+        if question.lower() == "quit" or question == "":
+            break
+        # Harness job: keep the conversation. ask() adds to messages, then we save them.
+        answer = ask(question, messages)
+        save_history(user, messages)
+        print(f"Assistant: {answer}")
+
+
 def main():
     # argparse reads options from the command line, like --try-tools or a question.
     parser = argparse.ArgumentParser(description="Personal assistant agent.")
@@ -286,12 +345,25 @@ def main():
         action="store_true",
         help="Use the SDK's Tool Runner (ask_with_runner) instead of the ask() loop.",
     )
+    # Harness job: keep the conversation. --chat starts a saved chat for one user.
+    parser.add_argument(
+        "--chat",
+        action="store_true",
+        help="Chat with the assistant. The conversation is saved between runs.",
+    )
+    parser.add_argument(
+        "--user",
+        default="me",
+        help='Whose saved conversation to use with --chat (default: "me").',
+    )
     args = parser.parse_args()
 
     # Pick which agent loop to use: the Tool Runner, or our own ask() loop.
     ask_fn = ask_with_runner if args.runner else ask
 
-    if args.test:
+    if args.chat:
+        chat(args.user)
+    elif args.test:
         # Ask each test question in turn, with a blank line between them.
         for i, question in enumerate(TEST_QUESTIONS):
             if i > 0:
