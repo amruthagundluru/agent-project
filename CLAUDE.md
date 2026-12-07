@@ -54,6 +54,14 @@ Load `.env` with `python-dotenv`. Do not hard-code the key.
 - All three share `toolbox.py`, and they take `SYSTEM`, `MODEL`, `MAX_STEPS` and `TEST_QUESTIONS` from `agent.py`. Change those in `agent.py` only.
 - `runner.py` and `agent_sdk.py` each have `--test`, and `runner.py` and `agent_sdk.py` each take one question on the command line.
 
+## Memory and MCP
+
+- `memory.py` keeps short notes in `notes.json`. Each note is `{"id": N, "note": "..."}`.
+- `chat.py` is a chat with `remember` and `forget` tools. It puts the notes into every request. `python chat.py --notes` lists them, and `python chat.py --forget N` deletes note N.
+- `memory_server.py` is an MCP server with `recall` and `remember` tools. It uses the same `memory.py` functions.
+- `mcp_check.py` tests `memory_server.py` by starting it and calling `recall`.
+- Claude Code has the server registered as "memory".
+
 ## Rules for the code
 
 - Keep it simple and well commented for a beginner.

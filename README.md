@@ -80,6 +80,24 @@ Lines are counted without blank lines or comment lines. Docstrings and tool desc
 
 **One thing that surprised me:**
 
+## Memory and MCP
+
+`memory.py` keeps short notes about you in `notes.json`. Each note is one fact you told the assistant.
+
+- `chat.py` is a chat that uses the notes. It has two tools: `remember` saves a fact, and `forget` deletes one by its id. The notes are put into every request, so the assistant remembers them in later chats.
+- `python chat.py --notes` lists the saved notes.
+- `python chat.py --forget 2` deletes note 2.
+- `memory_server.py` is an MCP server with the same notes, and two tools: `recall` and `remember`.
+- `mcp_check.py` starts `memory_server.py` and tests it.
+
+...
+
+What I saw: ...
+
+What MCP adds: ...
+
+Where it's registered: Claude Code has it registered as "memory". ...
+
 ## What I saw
 
 1. What's the weather in Piler in India, Andhra Pradesh State?
